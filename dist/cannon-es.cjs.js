@@ -4099,11 +4099,17 @@ class Broadphase {
       t.keys.push(key);
     }
 
-    for (let i = 0; i !== t.keys.length; i++) {
+    const numKeys = t.keys.length;
+
+    for (let i = 0; i !== numKeys; i++) {
       const key = t.keys.pop();
-      const pairIndex = t[key];
-      pairs1.push(p1[pairIndex]);
-      pairs2.push(p2[pairIndex]);
+      const pairIndex = t[key]; // Duplicate keys were deleted on a previous iteration, skip those holes
+
+      if (pairIndex !== undefined) {
+        pairs1.push(p1[pairIndex]);
+        pairs2.push(p2[pairIndex]);
+      }
+
       delete t[key];
     }
   }
@@ -8996,9 +9002,59 @@ class Heightfield extends Shape {
   }
 
   calculateWorldAABB(pos, quat, min, max) {
-    /** @TODO do it properly */
-    min.set(-Number.MAX_VALUE, -Number.MAX_VALUE, -Number.MAX_VALUE);
-    max.set(Number.MAX_VALUE, Number.MAX_VALUE, Number.MAX_VALUE);
+    const data = this.data;
+    const s = this.elementSize;
+    const corners = calculateWorldAABB_corners; // Local footprint of the heightfield: data points span (n - 1) elements
+    // along x and y, and the min/max height values along z.
+
+    const xMax = (data.length - 1) * s;
+    const yMax = (data[0].length - 1) * s;
+    const zMin = this.minValue;
+    const zMax = this.maxValue;
+    corners[0].set(0, 0, zMin);
+    corners[1].set(xMax, 0, zMin);
+    corners[2].set(xMax, yMax, zMin);
+    corners[3].set(0, yMax, zMin);
+    corners[4].set(0, 0, zMax);
+    corners[5].set(xMax, 0, zMax);
+    corners[6].set(xMax, yMax, zMax);
+    corners[7].set(0, yMax, zMax); // Rotate every corner and add the body position
+
+    for (let i = 0; i !== 8; i++) {
+      quat.vmult(corners[i], corners[i]);
+      pos.vadd(corners[i], corners[i]);
+    }
+
+    min.copy(corners[0]);
+    max.copy(corners[0]);
+
+    for (let i = 1; i !== 8; i++) {
+      const corner = corners[i];
+
+      if (corner.x < min.x) {
+        min.x = corner.x;
+      }
+
+      if (corner.x > max.x) {
+        max.x = corner.x;
+      }
+
+      if (corner.y < min.y) {
+        min.y = corner.y;
+      }
+
+      if (corner.y > max.y) {
+        max.y = corner.y;
+      }
+
+      if (corner.z < min.z) {
+        min.z = corner.z;
+      }
+
+      if (corner.z > max.z) {
+        max.z = corner.z;
+      }
+    }
   }
 
   updateBoundingSphereRadius() {
@@ -9062,6 +9118,7 @@ const getHeightAt_weights = new Vec3();
 const getHeightAt_a = new Vec3();
 const getHeightAt_b = new Vec3();
 const getHeightAt_c = new Vec3();
+const calculateWorldAABB_corners = [new Vec3(), new Vec3(), new Vec3(), new Vec3(), new Vec3(), new Vec3(), new Vec3(), new Vec3()];
 const getNormalAt_a = new Vec3();
 const getNormalAt_b = new Vec3();
 const getNormalAt_c = new Vec3();
@@ -12119,7 +12176,7 @@ class World extends EventTarget {
    */
 
   /**
-   * Gravity to use when approximating the friction max force (mu*mass*gravity).
+   * Gravity to use when approximating the friction max force (mu \* mass \* gravity).
    * If undefined, global gravity will be used.
    * Use to enable friction in a World with a null gravity vector (no gravity).
    */

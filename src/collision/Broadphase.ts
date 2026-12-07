@@ -132,11 +132,15 @@ export class Broadphase {
       t.keys.push(key)
     }
 
-    for (let i = 0; i !== t.keys.length; i++) {
+    const numKeys = t.keys.length
+    for (let i = 0; i !== numKeys; i++) {
       const key = t.keys.pop()
       const pairIndex = t[key]
-      pairs1.push(p1[pairIndex])
-      pairs2.push(p2[pairIndex])
+      // Duplicate keys were deleted on a previous iteration, skip those holes
+      if (pairIndex !== undefined) {
+        pairs1.push(p1[pairIndex])
+        pairs2.push(p2[pairIndex])
+      }
       delete t[key]
     }
   }

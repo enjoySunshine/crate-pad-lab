@@ -529,9 +529,55 @@ export class Heightfield extends Shape {
   }
 
   calculateWorldAABB(pos: Vec3, quat: Quaternion, min: Vec3, max: Vec3): void {
-    /** @TODO do it properly */
-    min.set(-Number.MAX_VALUE, -Number.MAX_VALUE, -Number.MAX_VALUE)
-    max.set(Number.MAX_VALUE, Number.MAX_VALUE, Number.MAX_VALUE)
+    const data = this.data
+    const s = this.elementSize
+    const corners = calculateWorldAABB_corners
+
+    // Local footprint of the heightfield: data points span (n - 1) elements
+    // along x and y, and the min/max height values along z.
+    const xMax = (data.length - 1) * s
+    const yMax = (data[0].length - 1) * s
+    const zMin = this.minValue!
+    const zMax = this.maxValue!
+
+    corners[0].set(0, 0, zMin)
+    corners[1].set(xMax, 0, zMin)
+    corners[2].set(xMax, yMax, zMin)
+    corners[3].set(0, yMax, zMin)
+    corners[4].set(0, 0, zMax)
+    corners[5].set(xMax, 0, zMax)
+    corners[6].set(xMax, yMax, zMax)
+    corners[7].set(0, yMax, zMax)
+
+    // Rotate every corner and add the body position
+    for (let i = 0; i !== 8; i++) {
+      quat.vmult(corners[i], corners[i])
+      pos.vadd(corners[i], corners[i])
+    }
+
+    min.copy(corners[0])
+    max.copy(corners[0])
+    for (let i = 1; i !== 8; i++) {
+      const corner = corners[i]
+      if (corner.x < min.x) {
+        min.x = corner.x
+      }
+      if (corner.x > max.x) {
+        max.x = corner.x
+      }
+      if (corner.y < min.y) {
+        min.y = corner.y
+      }
+      if (corner.y > max.y) {
+        max.y = corner.y
+      }
+      if (corner.z < min.z) {
+        min.z = corner.z
+      }
+      if (corner.z > max.z) {
+        max.z = corner.z
+      }
+    }
   }
 
   updateBoundingSphereRadius(): void {
@@ -591,6 +637,17 @@ const getHeightAt_weights = new Vec3()
 const getHeightAt_a = new Vec3()
 const getHeightAt_b = new Vec3()
 const getHeightAt_c = new Vec3()
+
+const calculateWorldAABB_corners = [
+  new Vec3(),
+  new Vec3(),
+  new Vec3(),
+  new Vec3(),
+  new Vec3(),
+  new Vec3(),
+  new Vec3(),
+  new Vec3(),
+]
 
 const getNormalAt_a = new Vec3()
 const getNormalAt_b = new Vec3()
